@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESG Portfolio Allocator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #1A1D23;
+            --surface: #21242B;
+            --border: #2E323A;
+            --border-hover: #3C414A;
+            --text: #D8DAE0;
+            --text-dim: #8B8F99;
+            --text-muted: #555963;
+            --accent: #7CA1D4;
+            --accent-dim: rgba(124, 161, 212, 0.08);
+            --danger: #D4726A;
+            --mono: 'DM Mono', monospace;
+            --serif: 'Fraunces', serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--mono);
+            font-weight: 400;
+            font-size: 13px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ═══ Top bar ═══ */
+        .topbar {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            padding: 20px 40px;
+            border-bottom: 1px solid var(--border);
+        }
+        .topbar-left {
+            display: flex;
+            align-items: baseline;
+            gap: 24px;
+        }
+        .topbar h1 {
+            font-family: var(--serif);
+            font-weight: 500;
+            font-size: 18px;
+            color: var(--text);
+            letter-spacing: -0.02em;
+        }
+        .topbar .tag {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-dim);
+            padding: 3px 8px;
+            border: 1px solid rgba(200, 240, 77, 0.15);
+        }
+        .topbar .meta {
+            font-size: 11px;
+            color: var(--text-dim);
+            letter-spacing: 0.02em;
+        }
+
+        /* ═══ Layout ═══ */
+        .shell {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            min-height: calc(100vh - 61px);
+        }
+        @media (max-width: 920px) {
+            .shell { grid-template-columns: 1fr; }
+        }
+
+        /* ═══ Left rail ═══ */
+        .rail {
+            border-right: 1px solid var(--border);
+            padding: 32px 36px;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+        .rail-section-title {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 20px;
+        }
+
+        /* ── Slider field ── */
+        .s-field { margin-bottom: 24px; }
+        .s-field:last-child { margin-bottom: 0; }
+        .s-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 4px;
+        }
+        .s-label {
+            font-size: 13px;
+            font-weight: 400;
+            color: var(--text);
+        }
+        .s-val {
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--accent);
+            font-variant-numeric: tabular-nums;
+            min-width: 32px;
+            text-align: right;
+        }
+        .s-desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        /* Custom range slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 2px;
+            background: var(--border);
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            background: var(--accent);
+            border: none;
+            border-radius: 2px;
+            cursor: pointer;
+            transition: transform 60ms ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(0.95);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            background: var(--accent);
+            border: none;
+            border-radius: 2px;
+            cursor: pointer;
+        }
+
+        /* ── Sector filter chips ── */
+        .chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 20px;
+        }
+        .chip {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 400;
+            color: var(--text-dim);
+            background: transparent;
+            border: 1px solid var(--border);
+            padding: 5px 12px;
+            cursor: pointer;
+            user-select: none;
+            transition: all 80ms ease;
+            letter-spacing: 0.01em;
+        }
+        .chip:hover {
+            border-color: var(--border-hover);
+            color: var(--text);
+        }
+        .chip.excluded {
+            border-color: var(--danger);
+            color: var(--danger);
+            background: rgba(224, 85, 69, 0.06);
+        }
+        .chip.excluded::before {
+            content: "\00d7\00a0";
+        }
+
+        /* ── Text input ── */
+        .text-input {
+            width: 100%;
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--text);
+            background: transparent;
+            border: 1px solid var(--border);
+            padding: 9px 12px;
+            outline: none;
+            transition: border-color 80ms ease;
+        }
+        .text-input:focus { border-color: var(--text-dim); }
+        .text-input::placeholder { color: var(--text-muted); }
+
+        /* ── CTA ── */
+        .cta {
+            width: 100%;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 14px 0;
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            cursor: pointer;
+            transition: background 80ms ease, color 80ms ease;
+            margin-top: 8px;
+        }
+        .cta:hover {
+            background: var(--text);
+            color: var(--bg);
+        }
+        .cta:active {
+            background: var(--text-dim);
+        }
+        .cta:disabled {
+            background: var(--border);
+            color: var(--text-muted);
+            cursor: default;
+        }
+        .btn-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .btn-row .cta { margin-top: 0; }
+        .cta-reset {
+            width: auto;
+            padding: 14px 20px;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            background: transparent;
+            color: var(--text-dim);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: all 80ms ease;
+        }
+        .cta-reset:hover {
+            border-color: var(--text-dim);
+            color: var(--text);
+        }
+
+        /* ═══ Right pane (results) ═══ */
+        .pane {
+            padding: 32px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            color: var(--text-muted);
+            font-size: 12px;
+            letter-spacing: 0.03em;
+        }
+
+        /* ── Loading ── */
+        .load-state {
+            display: none;
+            flex: 1;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .load-state.on { display: flex; }
+        .load-bar {
+            width: 120px;
+            height: 2px;
+            background: var(--border);
+            overflow: hidden;
+            position: relative;
+        }
+        .load-bar::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -40%;
+            width: 40%;
+            height: 100%;
+            background: var(--accent);
+            animation: slide 1s ease-in-out infinite;
+        }
+        @keyframes slide {
+            0% { left: -40%; }
+            100% { left: 100%; }
+        }
+        .load-state .load-text {
+            font-size: 11px;
+            color: var(--text-dim);
+            letter-spacing: 0.04em;
+        }
+
+        /* ── Error ── */
+        .err-box {
+            display: none;
+            border: 1px solid var(--danger);
+            background: rgba(224, 85, 69, 0.06);
+            padding: 12px 16px;
+            font-size: 12px;
+            color: var(--danger);
+        }
+        .err-box.on { display: block; }
+
+        /* ── Metrics grid ── */
+        .section-head {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+        }
+        .data-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            border: 1px solid var(--border);
+        }
+        @media (max-width: 720px) {
+            .data-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .data-cell {
+            padding: 16px 20px;
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+        .data-cell:nth-child(4n) { border-right: none; }
+        .data-cell:nth-last-child(-n+4) { border-bottom: none; }
+        @media (max-width: 720px) {
+            .data-cell:nth-child(4n) { border-right: 1px solid var(--border); }
+            .data-cell:nth-child(2n) { border-right: none; }
+            .data-cell:nth-last-child(-n+4) { border-bottom: 1px solid var(--border); }
+            .data-cell:nth-last-child(-n+2) { border-bottom: none; }
+        }
+        .data-cell .d-val {
+            font-size: 22px;
+            font-weight: 300;
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+        .data-cell .d-val.highlight { color: var(--accent); }
+        .data-cell .d-lbl {
+            font-size: 10px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        /* ── Chart ── */
+        .chart-block {
+            border: 1px solid var(--border);
+            padding: 2px;
+            background: var(--surface);
+        }
+        .chart-block img {
+            width: 100%;
+            display: block;
+        }
+
+        /* ── Holdings table ── */
+        .h-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid var(--border);
+        }
+        .h-table th {
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            text-align: left;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .h-table td {
+            font-size: 12px;
+            padding: 9px 16px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-dim);
+            font-variant-numeric: tabular-nums;
+        }
+        .h-table tr:last-child td { border-bottom: none; }
+        .h-table tr:hover td { background: var(--accent-dim); }
+        .h-table .tk { color: var(--text); font-weight: 500; }
+        .wt-bar {
+            display: inline-block;
+            height: 3px;
+            background: var(--accent);
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        /* ═══ Footer ═══ */
+        .foot {
+            border-top: 1px solid var(--border);
+            padding: 16px 40px;
+            font-size: 10px;
+            color: var(--text-muted);
+            letter-spacing: 0.03em;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* Hide result sections by default */
+        .result-block { display: none; }
+        .result-block.on { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div class="topbar-left">
+        <h1>ESG Allocator</h1>
+        <span class="tag">Live</span>
+    </div>
+    <span class="meta"></span>
+</div>
+
+<div class="shell">
+
+    <!-- ═══ LEFT RAIL ═══ -->
+    <div class="rail">
+        <div>
+            <div class="rail-section-title">ESG Thresholds</div>
+
+            <div class="s-field">
+                <div class="s-row">
+                    <span class="s-label">Environmental</span>
+                    <span class="s-val" id="v-E">50</span>
+                </div>
+                <div class="s-desc">Emissions, pollution, climate regulation</div>
+                <input type="range" id="r-E" min="0" max="100" value="50">
+            </div>
+
+            <div class="s-field">
+                <div class="s-row">
+                    <span class="s-label">Social</span>
+                    <span class="s-val" id="v-S">50</span>
+                </div>
+                <div class="s-desc">Labor, ethics, human rights, unionization</div>
+                <input type="range" id="r-S" min="0" max="100" value="50">
+            </div>
+
+            <div class="s-field">
+                <div class="s-row">
+                    <span class="s-label">Governance</span>
+                    <span class="s-val" id="v-G">50</span>
+                </div>
+                <div class="s-desc">Board independence, compensation, transparency</div>
+                <input type="range" id="r-G" min="0" max="100" value="50">
+            </div>
+
+            <div class="s-field">
+                <div class="s-row">
+                    <span class="s-label">Risk Aversion</span>
+                    <span class="s-val" id="v-R">2.5</span>
+                </div>
+                <div class="s-desc">0 aggressive &mdash; 5 conservative</div>
+                <input type="range" id="r-R" min="0" max="5" step="0.1" value="2.5">
+            </div>
+        </div>
+
+        <div>
+            <div class="rail-section-title">Exclusions</div>
+
+            <div class="chips" id="chips">
+                <span class="chip" data-v="Communication Services">Comm Services</span>
+                <span class="chip" data-v="Consumer">Consumer</span>
+                <span class="chip" data-v="Financials">Financials</span>
+                <span class="chip" data-v="Health Care">Health Care</span>
+                <span class="chip" data-v="Industrials">Industrials</span>
+                <span class="chip" data-v="Information Technology">Info Tech</span>
+                <span class="chip" data-v="Utilities">Utilities</span>
+            </div>
+
+            <input type="text" class="text-input" id="ex-stocks" placeholder="Exclude tickers: TSLA, AAPL, MSFT">
+        </div>
+
+        <div class="btn-row">
+            <button class="cta" id="btn" onclick="run()" style="flex:1;">Generate Portfolio</button>
+            <button class="cta-reset" onclick="reset()">Reset</button>
+        </div>
+    </div>
+
+    <!-- ═══ RIGHT PANE ═══ -->
+    <div class="pane">
+
+        <div class="empty" id="empty-state">
+            Waiting for parameters.
+        </div>
+
+        <div class="load-state" id="loader">
+            <div class="load-bar"></div>
+            <span class="load-text">Optimizing portfolio</span>
+        </div>
+
+        <div class="err-box" id="err"></div>
+
+        <!-- Metrics -->
+        <div class="result-block" id="blk-metrics">
+            <div class="section-head">Portfolio Summary</div>
+            <div class="data-grid">
+                <div class="data-cell">
+                    <div class="d-val highlight" id="d-ret">--</div>
+                    <div class="d-lbl">Annual Return</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-beta">--</div>
+                    <div class="d-lbl">Beta (1Y)</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-count">--</div>
+                    <div class="d-lbl">Holdings</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-esg">--</div>
+                    <div class="d-lbl">ESG Score</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-e">--</div>
+                    <div class="d-lbl">E Score</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-s">--</div>
+                    <div class="d-lbl">S Score</div>
+                </div>
+                <div class="data-cell">
+                    <div class="d-val" id="d-g">--</div>
+                    <div class="d-lbl">G Score</div>
+                </div>
+                <div class="data-cell">
+                    <!-- intentionally empty for grid alignment -->
+                    <div class="d-val" style="color:var(--text-muted);">&mdash;</div>
+                    <div class="d-lbl">&nbsp;</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart -->
+        <div class="result-block" id="blk-chart">
+            <div class="section-head">Allocation</div>
+            <div class="chart-block">
+                <img id="chart-img" src="" alt="">
+            </div>
+        </div>
+
+        <!-- Holdings -->
+        <div class="result-block" id="blk-holdings">
+            <div class="section-head">Holdings Breakdown</div>
+            <table class="h-table">
+                <thead>
+                    <tr>
+                        <th style="width:100px;">Ticker</th>
+                        <th>Weight</th>
+                        <th style="width:80px;">Beta</th>
+                    </tr>
+                </thead>
+                <tbody id="h-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="foot">
+    <span>Smith & Reisgys &middot; FIN620</span>
+    <span>Fama-French 3-Factor + Black-Litterman &middot; Bloomberg Terminal data</span>
+</div>
+
+<script>
+(function() {
+    // Slider bindings
+    var ids = ['E','S','G','R'];
+    for (var i = 0; i < ids.length; i++) {
+        (function(id) {
+            var range = document.getElementById('r-' + id);
+            var disp = document.getElementById('v-' + id);
+            range.addEventListener('input', function() {
+                disp.textContent = id === 'R'
+                    ? parseFloat(range.value).toFixed(1)
+                    : Math.round(parseFloat(range.value));
+            });
+        })(ids[i]);
+    }
+
+    // Chip toggles
+    var chips = document.querySelectorAll('.chip');
+    for (var i = 0; i < chips.length; i++) {
+        chips[i].addEventListener('click', function() {
+            this.classList.toggle('excluded');
+        });
+    }
+})();
+
+function reset() {
+    // Sliders back to defaults
+    document.getElementById('r-E').value = 50;
+    document.getElementById('v-E').textContent = '50';
+    document.getElementById('r-S').value = 50;
+    document.getElementById('v-S').textContent = '50';
+    document.getElementById('r-G').value = 50;
+    document.getElementById('v-G').textContent = '50';
+    document.getElementById('r-R').value = 2.5;
+    document.getElementById('v-R').textContent = '2.5';
+
+    // Clear exclusions
+    var chips = document.querySelectorAll('.chip.excluded');
+    for (var i = 0; i < chips.length; i++) chips[i].classList.remove('excluded');
+    document.getElementById('ex-stocks').value = '';
+
+    // Hide results, show empty state
+    var blocks = ['blk-metrics','blk-chart','blk-holdings'];
+    for (var i = 0; i < blocks.length; i++) {
+        document.getElementById(blocks[i]).className = 'result-block';
+    }
+    document.getElementById('err').className = 'err-box';
+    document.getElementById('empty-state').style.display = 'flex';
+}
+
+function run() {
+    var btn = document.getElementById('btn');
+    var loader = document.getElementById('loader');
+    var emptyState = document.getElementById('empty-state');
+    var errBox = document.getElementById('err');
+
+    var excluded = [];
+    var activeChips = document.querySelectorAll('.chip.excluded');
+    for (var i = 0; i < activeChips.length; i++) {
+        excluded.push(activeChips[i].getAttribute('data-v'));
+    }
+
+    var payload = {
+        E: parseFloat(document.getElementById('r-E').value),
+        S: parseFloat(document.getElementById('r-S').value),
+        G: parseFloat(document.getElementById('r-G').value),
+        risk_aversion: parseFloat(document.getElementById('r-R').value),
+        exclude_sectors: excluded,
+        exclude_stocks: document.getElementById('ex-stocks').value
+    };
+
+    btn.disabled = true;
+    btn.textContent = 'Running\u2026';
+    emptyState.style.display = 'none';
+    errBox.className = 'err-box';
+    loader.className = 'load-state on';
+
+    var blocks = ['blk-metrics','blk-chart','blk-holdings'];
+    for (var i = 0; i < blocks.length; i++) {
+        document.getElementById(blocks[i]).className = 'result-block';
+    }
+
+    fetch('/optimize', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        if (!d.success) throw new Error(d.error || 'Optimization failed');
+
+        var m = d.metrics;
+        document.getElementById('d-ret').textContent = m.annual_return + '%';
+        document.getElementById('d-beta').textContent = m.beta;
+        document.getElementById('d-count').textContent = m.num_stocks;
+        document.getElementById('d-esg').textContent = m.ESG_total;
+        document.getElementById('d-e').textContent = m.E_score;
+        document.getElementById('d-s').textContent = m.S_score;
+        document.getElementById('d-g').textContent = m.G_score;
+
+        document.getElementById('chart-img').src = 'data:image/png;base64,' + d.chart;
+
+        var tbody = document.getElementById('h-body');
+        tbody.innerHTML = '';
+        for (var i = 0; i < d.holdings.length; i++) {
+            var h = d.holdings[i];
+            var tr = document.createElement('tr');
+            var bw = Math.max(h.weight * 4, 3);
+            tr.innerHTML = '<td class="tk">' + h.ticker + '</td>'
+                + '<td><span class="wt-bar" style="width:' + bw + 'px"></span>' + h.weight + '%</td>'
+                + '<td>' + h.beta + '</td>';
+            tbody.appendChild(tr);
+        }
+
+        for (var i = 0; i < blocks.length; i++) {
+            document.getElementById(blocks[i]).className = 'result-block on';
+        }
+    })
+    .catch(function(e) {
+        errBox.textContent = e.message;
+        errBox.className = 'err-box on';
+    })
+    .finally(function() {
+        loader.className = 'load-state';
+        btn.disabled = false;
+        btn.textContent = 'Generate Portfolio';
+    });
+}
+</script>
+
+</body>
+</html>
