@@ -65,11 +65,18 @@ def BlackLit_opt(prices, risk_a):
     mcap_data.index = [stock.split()[0] for stock in mcap_data.index]
     mcap_data = mcap_data.loc[prices.columns]
     mcap_data.fillna(mcap_data.mean(), inplace=True)
+
+    returns = prices.pct_change()
+    returns = returns.dropna(axis=0, how='all').dropna(axis=1, how='all')
+    if len(returns.columns) < len(prices.columns):
+        prices = prices.loc[:, returns.columns]
+        Q = Q.loc[returns.columns]
+        mcap_data = mcap_data.loc[returns.columns]
     mcap_wgts = (mcap_data / mcap_data.sum()).CUR_MKT_CAP.values
 
     A = risk_a
-    cov = prices.pct_change().cov()
-    cov_shrunk = LedoitWolf().fit(cov)
+    returns = returns.fillna(0)
+    cov_shrunk = LedoitWolf().fit(returns)
     S = cov_shrunk.covariance_
 
     pi = 2.0 * A * (S @ mcap_wgts)

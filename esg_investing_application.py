@@ -471,11 +471,19 @@ def get_portfolio():
         mcap_wgts = (mcap_data / mcap_data.sum()).CUR_MKT_CAP.values  #Np array form for calculations.
         
         #Risk-aversion (A) + covariance matrix of stock returns (S):
+        returns = prices.pct_change()
+        returns = returns.dropna(axis=0, how='all').dropna(axis=1, how='all')
+        if len(returns.columns) < len(prices.columns):
+            prices = prices.loc[:, returns.columns]
+            Q = Q.loc[returns.columns]
+            mcap_data = mcap_data.loc[returns.columns]
+        mcap_wgts = (mcap_data / mcap_data.sum()).CUR_MKT_CAP.values
+
         A = risk_a
-        cov = prices.pct_change().cov()
+        returns = returns.fillna(0)
         
         #Use LedoitWolf to shrink covariance matrix:
-        cov_shrunk = LedoitWolf().fit(cov)
+        cov_shrunk = LedoitWolf().fit(returns)
         S = cov_shrunk.covariance_  
         
         #Implied equilibrium excess returns vector (pi = 2A*S*w -> Meucci):
