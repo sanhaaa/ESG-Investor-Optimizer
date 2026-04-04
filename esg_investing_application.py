@@ -412,10 +412,10 @@ def get_portfolio():
         #Read in Fama-French data and select same time period as price data (2017-01-01 to 2022-04-28):
         ff_data = pd.read_csv('fama_french_data.csv', index_col='date', parse_dates=True)
         ff_data = ff_data.loc[ff_data.index > '2017']
-        ff_data = ff_data.resample('M').last()
+        ff_data = ff_data.resample('ME').last()
         
         #Adjust price data to same period as fama-french data availability (2022-03-31):
-        stocks = stocks.loc[stocks.index < '2022-04'].resample('M').last()
+        stocks = stocks.loc[stocks.index < '2022-04'].resample('ME').last()
         
         #Take excess returns of stocks (subtract risk-free rates):
         excess = stocks.pct_change()

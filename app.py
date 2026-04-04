@@ -30,9 +30,9 @@ def getFamaFrench3_returns(stocks):
     ff_data = pd.read_csv(os.path.join(DATA_DIR, 'fama_french_data.csv'),
                           index_col='date', parse_dates=True)
     ff_data = ff_data.loc[ff_data.index > '2017']
-    ff_data = ff_data.resample('M').last()
+    ff_data = ff_data.resample('ME').last()
 
-    stocks = stocks.loc[stocks.index < '2022-04'].resample('M').last()
+    stocks = stocks.loc[stocks.index < '2022-04'].resample('ME').last()
 
     excess = stocks.pct_change()
     excess.ffill(inplace=True)
